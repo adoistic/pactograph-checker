@@ -1,4 +1,4 @@
-// pactograph-checker 1.1.0 (Apache-2.0): https://github.com/adoistic/pactograph-checker
+// pactograph-checker 1.2.0 (Apache-2.0): https://github.com/adoistic/pactograph-checker
 // src/bytes.ts
 var enc = new TextEncoder();
 var utf8 = (s) => enc.encode(s);
@@ -1021,13 +1021,17 @@ function accessHashInput(e) {
     e.workspace_id,
     e.seq,
     e.at,
+    e.action,
+    e.file,
+    e.via,
     e.who_kind,
-    e.who_id,
-    e.who_label,
-    e.how,
-    e.what ?? null,
-    e.reason_kind ?? null,
-    e.reason_ref ?? null,
+    e.who_id ?? null,
+    e.who_name ?? null,
+    e.who_email ?? null,
+    e.key_id ?? null,
+    e.key_name ?? null,
+    e.reason ?? null,
+    e.reference ?? null,
     e.held_until ?? null,
     e.ip ?? null,
     e.user_agent ?? null,
@@ -1153,7 +1157,7 @@ async function checkPdfSeal(pdf, knownCertSha256 = []) {
 }
 
 // src/version.ts
-var CHECKER_VERSION = "1.1.0";
+var CHECKER_VERSION = "1.2.0";
 var CHECKER_REPO = "https://github.com/adoistic/pactograph-checker";
 var CHECKER_COMMIT = /^[0-9a-f]{7,40}$/.test("") ? "" : null;
 function checkerSourceUrl(commit = CHECKER_COMMIT) {

@@ -161,21 +161,23 @@ is the record's latest fingerprint, which Pactograph witnesses daily in the same
 
 ### `access/access.json`
 
-The access history: every open, preview or download of the agreement's files (the original, the signed copy, the evidence
-pack, the proof file), with who (`who_kind`: member, signer, key or staff, and a label), how, the device and network, and
-for Thothica staff the reason. Its own chain, like the record:
+The access history: every open, preview or download of the agreement's files (the original document, the signed copy,
+the evidence pack, the proof file, the certificate), with who (`who_kind`: member, signer, key or staff, with their id,
+name and email, or the key's name), the action, the file, how it was reached (`via`), the device and network, and for
+Thothica staff the reason and its reference. Its own chain, like the record:
 
 ```jsonc
 { "format": "pactograph-access/1", "agreement": { "id": "…", "title": "…" }, "chain": "intact", "hashRule": "…",
-  "entries": [ { "seq": 1, "agreement_id": "…", "workspace_id": "…", "at": 0, "who_kind": "member", "who_id": "…",
-                 "who_label": "…", "how": "download", "what": "signed", "reason_kind": null, "reason_ref": null,
-                 "held_until": null, "ip": "…", "user_agent": "…", "device": "…", "country": "…", "city": "…",
-                 "prev_hash": null, "hash": "<64 hex>" } ] }
+  "entries": [ { "seq": 1, "agreement_id": "…", "workspace_id": "…", "at": 0, "action": "download", "file": "proof",
+                 "via": "app", "who_kind": "member", "who_id": "…", "who_name": "…", "who_email": "…", "key_id": null,
+                 "key_name": null, "reason": null, "reference": null, "held_until": null, "ip": "…", "user_agent": "…",
+                 "device": "…", "country": "…", "city": "…", "prev_hash": null, "hash": "<64 hex>" } ] }
 ```
 
 ```
-SHA-256( JSON.stringify([ 'pactograph:access:v1', prev_hash ?? '', agreement_id, workspace_id, seq, at, who_kind, who_id,
-                          who_label, how, what, reason_kind, reason_ref, held_until, ip, user_agent, device, country, city ]) )
+SHA-256( JSON.stringify([ 'pactograph:access:v1', prev_hash ?? '', agreement_id, workspace_id, seq, at, action, file, via,
+                          who_kind, who_id, who_name, who_email, key_id, key_name, reason, reference, held_until, ip,
+                          user_agent, device, country, city ]) )        (hex; every missing value is null)
 ```
 
 The latest entry's hash is witnessed daily with the outside proofs. An entry held from view by a legal order is not in the

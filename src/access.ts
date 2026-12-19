@@ -3,8 +3,8 @@
 // computes it:
 //
 //   hash = SHA-256( JSON.stringify([ 'pactograph:access:v1', prev_hash ?? '', agreement_id, workspace_id, seq, at,
-//                    who_kind, who_id, who_label, how, what, reason_kind, reason_ref, held_until,
-//                    ip, user_agent, device, country, city ]) )   (hex; missing values are null)
+//                    action, file, via, who_kind, who_id, who_name, who_email, key_id, key_name, reason, reference,
+//                    held_until, ip, user_agent, device, country, city ]) )   (hex; missing values are null)
 import { sha256, toHex, utf8 } from './bytes';
 
 export type AccessEntryRow = {
@@ -12,13 +12,22 @@ export type AccessEntryRow = {
   workspace_id: string;
   seq: number;
   at: number;
+  /** open | preview | download */
+  action: string;
+  /** document | signed | evidence | proof | certificate */
+  file: string;
+  /** app | signing_page | email_link | ai_assistant | staff */
+  via: string;
+  /** member | signer | key | staff */
   who_kind: string;
-  who_id: string;
-  who_label: string;
-  how: string;
-  what?: string | null;
-  reason_kind?: string | null;
-  reason_ref?: string | null;
+  who_id?: string | null;
+  who_name?: string | null;
+  who_email?: string | null;
+  key_id?: string | null;
+  key_name?: string | null;
+  /** Thothica staff: legal_order | owner_request | security_incident */
+  reason?: string | null;
+  reference?: string | null;
   held_until?: number | null;
   ip?: string | null;
   user_agent?: string | null;
@@ -42,13 +51,17 @@ export function accessHashInput(e: AccessEntryRow): string {
     e.workspace_id,
     e.seq,
     e.at,
+    e.action,
+    e.file,
+    e.via,
     e.who_kind,
-    e.who_id,
-    e.who_label,
-    e.how,
-    e.what ?? null,
-    e.reason_kind ?? null,
-    e.reason_ref ?? null,
+    e.who_id ?? null,
+    e.who_name ?? null,
+    e.who_email ?? null,
+    e.key_id ?? null,
+    e.key_name ?? null,
+    e.reason ?? null,
+    e.reference ?? null,
     e.held_until ?? null,
     e.ip ?? null,
     e.user_agent ?? null,

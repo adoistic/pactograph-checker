@@ -89,7 +89,7 @@ test('an access history is checked like the record: intact, and broken by one ch
   const entries = [];
   let prev = null;
   for (let seq = 1; seq <= 3; seq++) {
-    const e = { agreement_id: 'ag_example', workspace_id: 'w_example', seq, at: 1797667000000 + seq, who_kind: seq === 2 ? 'signer' : 'member', who_id: `id${seq}`, who_label: `Person ${seq}`, how: 'download', what: 'signed', reason_kind: null, reason_ref: null, held_until: null, ip: '192.0.2.1', user_agent: 'Example', device: 'Mac · Safari', country: 'IN', city: null, prev_hash: prev, hash: '' };
+    const e = { agreement_id: 'ag_example', workspace_id: 'w_example', seq, at: 1797667000000 + seq, action: 'download', file: 'signed', via: seq === 2 ? 'email_link' : 'app', who_kind: seq === 2 ? 'signer' : 'member', who_id: `id${seq}`, who_name: `Person ${seq}`, who_email: `person${seq}@example.com`, key_id: null, key_name: null, reason: null, reference: null, held_until: null, ip: '192.0.2.1', user_agent: 'Example', device: 'Mac · Safari', country: 'IN', city: null, prev_hash: prev, hash: '' };
     e.hash = toHex(await sha256(new TextEncoder().encode(accessHashInput(e))));
     entries.push(e);
     prev = e.hash;
@@ -97,10 +97,23 @@ test('an access history is checked like the record: intact, and broken by one ch
   const json = { format: 'pactograph-access/1', entries };
   assert.equal((await checkAccess(json)).state, 'intact');
   const changed = structuredClone(json);
-  changed.entries[1].who_label = 'Someone else';
+  changed.entries[1].who_name = 'Someone else';
   const r = await checkAccess(changed);
   assert.equal(r.state, 'broken');
   assert.equal(r.brokenAt, 2);
   const empty = await checkAccess({ format: 'pactograph-access/1', entries: [] });
   assert.equal(empty.state, 'intact');
+});
+
+test('a real access history (rows written by Pactograph\'s recordAccess) checks out, and fails when one entry is changed', async () => {
+  const real = JSON.parse(readFileSync(new URL('./fixtures/access-real.json', import.meta.url), 'utf8'));
+  const ok = await checkAccess(real);
+  assert.equal(ok.state, 'intact');
+  assert.equal(ok.entries, real.entries.length);
+  assert.equal(ok.head, real.entries[real.entries.length - 1].hash);
+  const changed = structuredClone(real);
+  changed.entries[1].via = 'app';
+  const broken = await checkAccess(changed);
+  assert.equal(broken.state, 'broken');
+  assert.equal(broken.brokenAt, 2);
 });
