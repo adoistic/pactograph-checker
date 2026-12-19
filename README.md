@@ -30,8 +30,7 @@ Give it the signed PDF and its proof file (or the whole evidence pack). Each pie
 - **The step-by-step record** (in the evidence pack). Each step carries the fingerprint of the one before it, so a
   changed, removed or reordered step shows up.
 
-Results are worded as what they are: "unaltered since it was recorded on …", or "does not match". Never "authentic" or
-"legally valid".
+Results say only what the records show: "unaltered since it was recorded on …", or "does not match".
 
 **What the proof shows:** this exact file existed at the times shown and has not changed since. **What it does not
 show:** who a person really is, or that they agreed freely. Pactograph is a signing tool, never a party to an agreement.
@@ -97,7 +96,7 @@ runs in browsers, Node.js and Cloudflare Workers.
 
 ## Versions
 
-The version is in [`VERSION`](VERSION) and each release is tagged (`v1.0.0`). Pactograph vendors a tagged commit of this
+The version is in [`VERSION`](VERSION) and each release is tagged (`v1.0.0`, `v1.0.1` …). Pactograph vendors a tagged commit of this
 repository and shows that version and commit on its check page and in every offline checker, with a link to the commit.
 
 A product of Thothica. Apache License 2.0.

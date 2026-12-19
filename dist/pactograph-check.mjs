@@ -775,7 +775,7 @@ async function checkStage(s, files2, opts) {
             blockTime: time ? new Date(time).toISOString() : null,
             calendars,
             explorers: explorers.map((e) => ({ name: e.name, ok: e.ok, url: e.url })),
-            detail: contradicted ? `Bitcoin block ${best.height} does not hold this proof.` : confirmed.length > 0 ? `Recorded in Bitcoin block ${best.height}${time ? ` on ${readable(time)}` : ""}, confirmed with ${confirmed.map((e) => e.name).join(" and ")}.` : `Recorded in Bitcoin block ${best.height}; the public explorers could not be reached just now to confirm it.`
+            detail: contradicted ? `Bitcoin block ${best.height} does not hold this proof.` : confirmed.length > 0 ? `Recorded on Bitcoin in block ${best.height}${time ? ` on ${readable(time)}` : ""}, confirmed with ${confirmed.map((e) => e.name).join(" and ")}.` : `Recorded on Bitcoin in block ${best.height}; the public explorers could not be reached just now to confirm it.`
           };
         }
       }
@@ -1005,7 +1005,7 @@ async function checkPdfSeal(pdf, knownCertSha256 = []) {
 }
 
 // src/version.ts
-var CHECKER_VERSION = "1.0.0";
+var CHECKER_VERSION = "1.0.1";
 var CHECKER_REPO = "https://github.com/adoistic/pactograph-checker";
 var CHECKER_COMMIT = /^[0-9a-f]{7,40}$/.test("") ? "" : null;
 function checkerSourceUrl(commit = CHECKER_COMMIT) {

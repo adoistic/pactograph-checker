@@ -1,6 +1,6 @@
 // Checking a proof file: the path from the fingerprint to the combined fingerprint, the Bitcoin proof (OpenTimestamps),
 // each RFC 3161 time stamp and its signature, and the Sigstore log entry. Each piece is checked on its own and reported
-// with its own result. Results never say "authentic" or "legally valid": only whether each record matches.
+// with its own result. Results say only whether each record matches ("unaltered since it was recorded on …", "does not match").
 // No database, no server: Pactograph's app runs this same code, and so do the page and the command-line tool here.
 import { HEX64, fromHex, sha256, toHex } from './bytes';
 import { isPath, pathReachesRoot, type PathStep } from './merkle';
@@ -158,8 +158,8 @@ async function checkStage(s: ProofJsonStage & { stage: 'sent' | 'signed'; finger
             detail: contradicted
               ? `Bitcoin block ${best.height} does not hold this proof.`
               : confirmed.length > 0
-                ? `Recorded in Bitcoin block ${best.height}${time ? ` on ${readable(time)}` : ''}, confirmed with ${confirmed.map((e) => e.name).join(' and ')}.`
-                : `Recorded in Bitcoin block ${best.height}; the public explorers could not be reached just now to confirm it.`,
+                ? `Recorded on Bitcoin in block ${best.height}${time ? ` on ${readable(time)}` : ''}, confirmed with ${confirmed.map((e) => e.name).join(' and ')}.`
+                : `Recorded on Bitcoin in block ${best.height}; the public explorers could not be reached just now to confirm it.`,
           };
         }
       }
