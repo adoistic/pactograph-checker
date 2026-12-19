@@ -72,10 +72,12 @@ test('without a proof file the PDF is still fingerprinted and its seal checked, 
   assert.equal(r.pdfs[0].seal.state, 'ok');
 });
 
-test('the built-in keys are the published files in certs/', () => {
+test('the built-in keys are the published files in certs/ (pactograph.com and the preview)', () => {
   const pem = (f) => readFileSync(new URL(`../certs/${f}`, import.meta.url), 'utf8').trim();
-  assert.deepEqual(PACTOGRAPH_SEAL_CERTS, [pem('pactograph-seal-preview.pem')]);
-  assert.deepEqual(PACTOGRAPH_LOG_KEYS, [pem('pactograph-log-key-preview.pem')]);
+  assert.deepEqual(PACTOGRAPH_SEAL_CERTS, [pem('pactograph-seal-preview.pem'), pem('pactograph-seal-production.pem')]);
+  assert.deepEqual(PACTOGRAPH_LOG_KEYS, [pem('pactograph-log-key-preview.pem'), pem('pactograph-log-key-production.pem')]);
+  assert.match(PACTOGRAPH_SEAL_CERTS[1], /^-----BEGIN CERTIFICATE-----/);
+  assert.match(PACTOGRAPH_LOG_KEYS[1], /^-----BEGIN PUBLIC KEY-----/);
 });
 
 test('RIPEMD-160 (older OpenTimestamps calendars use it) gives the reference values', () => {

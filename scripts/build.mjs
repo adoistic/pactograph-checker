@@ -4,7 +4,7 @@
 //   node scripts/build.mjs                 builds dist/
 //   CHECKER_COMMIT=<sha> node scripts/build.mjs   records the commit the build came from (shown on the page)
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -12,17 +12,18 @@ const commit = /^[0-9a-f]{7,40}$/.test(process.env.CHECKER_COMMIT ?? '') ? proce
 const define = { __CHECKER_COMMIT__: JSON.stringify(commit) };
 mkdirSync(`${root}dist`, { recursive: true });
 
-// keep src/certs.ts in step with certs/*.pem
+// keep src/certs.ts in step with certs/*.pem: every published seal certificate and log key (production and preview)
 const pem = (f) => readFileSync(`${root}certs/${f}`, 'utf8').trim();
+const published = (prefix) => readdirSync(`${root}certs`).filter((f) => f.startsWith(prefix) && f.endsWith('.pem')).sort();
 const certs = [
   "// Public keys and certificates the checker trusts (the same files are in certs/, from their owners' own sites).",
   '// Generated from certs/*.pem by scripts/build.mjs; a test checks they match.',
   '',
-  "/** Pactograph's published document-seal certificates (PEM). The preview's; the production certificate is added when it is made. */",
-  `export const PACTOGRAPH_SEAL_CERTS: string[] = [${JSON.stringify(pem('pactograph-seal-preview.pem'))}];`,
+  "/** Pactograph's published document-seal certificates (PEM): pactograph.com's (production) and the preview's. */",
+  `export const PACTOGRAPH_SEAL_CERTS: string[] = [${published('pactograph-seal-').map((f) => JSON.stringify(pem(f))).join(', ')}];`,
   '',
-  "/** Pactograph's published Sigstore log keys (PEM). */",
-  `export const PACTOGRAPH_LOG_KEYS: string[] = [${JSON.stringify(pem('pactograph-log-key-preview.pem'))}];`,
+  "/** Pactograph's published Sigstore log keys (PEM): pactograph.com's (production) and the preview's. */",
+  `export const PACTOGRAPH_LOG_KEYS: string[] = [${published('pactograph-log-key-').map((f) => JSON.stringify(pem(f))).join(', ')}];`,
   '',
 ].join('\n');
 writeFileSync(`${root}src/certs.ts`, certs);

@@ -27,7 +27,7 @@ A plain zip (stored, no compression; UTF-8 names):
 | `<stage>/combined-fingerprint.bin` | The root: 32 bytes |
 | `<stage>/timestamp-<authority>.tsr` | Each RFC 3161 TimeStampResp, exactly as the authority sent it (DER) |
 | `<stage>/sigstore-entry.json` | The Rekor entry as the log returned it: `{ "<uuid>": { body, integratedTime, logID, logIndex, verification } }` |
-| `pactograph-log-key.pem` | The public key of the log entries' signatures (also in this repository's `certs/`) |
+| `pactograph-log-key.pem` | The public key of the log entries' signatures (also in this repository's `certs/`: `pactograph-log-key-production.pem` for pactograph.com, `pactograph-log-key-preview.pem` for the preview) |
 
 ## `proof.json`
 
@@ -125,7 +125,8 @@ openssl dgst -sha256 -verify pactograph-log-key.pem -signature sig.der signed/co
 The signed PDF's last signature (an incremental update) is a detached CMS SignedData (`adbe.pkcs7.detached`): SHA-256
 over `/ByteRange` (the whole file except the `/Contents` hex string), RSA PKCS #1 v1.5 over the signed attributes
 (content type, signing time, message digest, signing certificate v2), with Pactograph's self-signed certificate included.
-The published certificates are in `certs/` (`pactograph-seal-*.pem`). PDF readers show the seal as intact and the signer
+The published certificates are in `certs/`: `pactograph-seal-production.pem` (CN "Pactograph document seal",
+pactograph.com) and `pactograph-seal-preview.pem` (the preview). PDF readers show the seal as intact and the signer
 as not on their trusted list (it is not an Adobe-trusted certificate). `pdfsig` from Poppler also checks it.
 
 ## The evidence pack

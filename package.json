@@ -1,6 +1,6 @@
 {
   "name": "pactograph-checker",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Check a Pactograph agreement against its outside records (Bitcoin via OpenTimestamps, RFC 3161 time-stamp authorities, the Sigstore log, the PDF seal, the record chain) without trusting Pactograph.",
   "license": "Apache-2.0",
   "type": "module",

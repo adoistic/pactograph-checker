@@ -24,9 +24,11 @@ Give it the signed PDF and its proof file (or the whole evidence pack). Each pie
   checks each signature up to the authority's root certificate (built in, from the authorities' own sites; see `certs/`).
 - **The Sigstore public log.** Pactograph adds an entry for the combined fingerprint to the Sigstore (Rekor) log, run by
   the Linux Foundation, where entries can only be added. The checker checks the entry records exactly this combined
-  fingerprint and that its signature checks out (with Pactograph's published log key).
+  fingerprint and that its signature checks out, and says when it was signed with Pactograph's published log key
+  (`certs/pactograph-log-key-production.pem` for pactograph.com, `certs/pactograph-log-key-preview.pem` for the preview).
 - **The PDF's seal.** The signed PDF carries Pactograph's own digital seal. The checker checks it covers the whole file and
-  that the certificate is one of Pactograph's published seal certificates.
+  that the certificate is one of Pactograph's published seal certificates: `certs/pactograph-seal-production.pem`
+  ("Pactograph document seal", pactograph.com) or `certs/pactograph-seal-preview.pem` (the preview).
 - **The step-by-step record** (in the evidence pack). Each step carries the fingerprint of the one before it, so a
   changed, removed or reordered step shows up.
 - **The access history** (in the evidence pack): every open and download of the agreement's files, its own chain of
