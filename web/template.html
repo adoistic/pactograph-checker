@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Check a Pactograph agreement</title>
+<style>
+:root{--ink:#2446C2;--paper:#F4F6FB;--sheet:#FFFFFF;--text:#141B34;--text2:#3E4763;--text3:#5F6882;--line:#DFE4EE;--ok-soft:#E6F4EC;--ok:#145C36;--fail-soft:#FDECEC;--fail:#8E1F1D;--wait:#7A4E02;--wait-soft:#FEF7E4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 20px 56px}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:18px;margin:0 0 12px}
+p{margin:0 0 12px}
+.lede{color:var(--text2);max-width:62ch}
+.muted{color:var(--text3);font-size:14px}
+#drop{display:block;margin:24px 0;padding:32px 20px;border:2px dashed #7F889E;border-radius:16px;background:var(--sheet);text-align:center;cursor:pointer}
+#drop.over{border-color:var(--ink);background:#F0F3FD}
+#drop strong{display:block;font-size:18px;margin-bottom:4px}
+#files{position:absolute;width:1px;height:1px;opacity:0}
+#drop:focus-within{outline:3px solid #4563D6;outline-offset:2px}
+.summary{padding:16px 18px;border-radius:12px;margin:8px 0 16px}
+.summary.ok{background:var(--ok-soft);color:var(--ok)}
+.summary.fail{background:var(--fail-soft);color:var(--fail)}
+.summary.pending{background:var(--wait-soft);color:var(--wait)}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px}
+.row{display:grid;grid-template-columns:minmax(0,200px) auto minmax(0,1fr);gap:6px 14px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.label{font-weight:600}
+.badge{font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap;justify-self:start}
+.row.ok .badge{background:var(--ok-soft);color:var(--ok)}
+.row.fail .badge{background:var(--fail-soft);color:var(--fail)}
+.row.pending .badge,.row.missing .badge{background:var(--wait-soft);color:var(--wait)}
+.text{color:var(--text2);overflow-wrap:anywhere}
+a{color:var(--ink)}
+footer{margin-top:32px;color:var(--text3);font-size:14px}
+@media (max-width:640px){.row{grid-template-columns:1fr}.badge{grid-row:1}}
+</style>
+</head>
+<body>
+<main>
+<h1>Check a Pactograph agreement</h1>
+<p class="lede">This page works in your browser, even with no internet. Drop in the signed PDF and its proof file, or the whole evidence pack. Nothing is uploaded anywhere.</p>
+<label id="drop"><input id="files" type="file" multiple accept=".pdf,.zip,.json,.ots,.tsr,application/pdf,application/zip,application/json"><strong>Drop the PDF and the proof file here</strong><span class="muted">or choose them: the PDF, proof.json or the proof .zip, or the evidence pack .zip</span></label>
+<div id="result" aria-live="polite"></div>
+<p class="muted">What the proof shows: this exact file existed at the times shown and has not changed since; any change shows up when checked. What it does not show: who a person really is, or that they agreed freely.</p>
+<footer>Pactograph checker {{VERSION}}{{COMMIT}} · open source (Apache 2.0): <a href="{{SOURCE}}" target="_blank" rel="noopener">read this exact code</a></footer>
+</main>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

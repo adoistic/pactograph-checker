@@ -1,0 +1,86 @@
+// Tests against the built library (npm run build first) and the real samples in samples/. Offline: the Bitcoin block
+// is not looked up here (the samples' Bitcoin proofs may still be pending anyway).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { checkFiles, checkRecord, fromHex, PACTOGRAPH_LOG_KEYS, PACTOGRAPH_SEAL_CERTS, ripemd160, toHex, unzip, zip } from '../dist/pactograph-checker.mjs';
+
+const read = (p) => ({ name: p.split('/').pop(), bytes: new Uint8Array(readFileSync(new URL(`../${p}`, import.meta.url))) });
+const signed = read('samples/sample-signed.pdf');
+const altered = read('samples/sample-altered.pdf');
+const proof = read('samples/sample-proof.zip');
+const pack = read('samples/sample-evidence-pack.zip');
+const offline = { online: false };
+
+test('the signed sample with its proof file: unaltered, every outside record and the seal check out', async () => {
+  const r = await checkFiles([signed, proof], offline);
+  assert.equal(r.summary.state, 'unaltered');
+  assert.match(r.summary.text, /^This signed PDF is unaltered since it was recorded on /);
+  const s = r.stages.find((x) => x.stage === 'signed');
+  assert.equal(s.path, 'ok');
+  assert.deepEqual(s.timestamps.map((t) => [t.status, t.signature]), [['ok', 'ok'], ['ok', 'ok']]);
+  assert.equal(s.log.status, 'ok');
+  assert.match(s.log.detail, /Pactograph's published log key/);
+  assert.ok(['ok', 'pending'].includes(s.bitcoin.status));
+  assert.equal(r.pdfs[0].stage, 'signed');
+  assert.equal(r.pdfs[0].seal.state, 'ok');
+  assert.equal(r.pdfs[0].seal.known, true);
+});
+
+test('a copy changed by one character does not match, and its seal says so', async () => {
+  const r = await checkFiles([altered, proof], offline);
+  assert.equal(r.summary.state, 'no_match');
+  assert.match(r.summary.text, /^Does not match/);
+  assert.equal(r.pdfs[0].stage, null);
+  assert.equal(r.pdfs[0].seal.state, 'broken');
+});
+
+test('the evidence pack on its own: the PDFs, the proof and the record, all intact', async () => {
+  const r = await checkFiles([pack], offline);
+  assert.equal(r.summary.state, 'unaltered');
+  assert.equal(r.record.state, 'intact');
+  assert.ok(r.record.steps > 5);
+  assert.deepEqual(r.pdfs.map((p) => p.stage).sort(), ['sent', 'signed']);
+});
+
+test('a record with one step changed is broken at that step', async () => {
+  const files = unzip(pack.bytes).files;
+  const rec = JSON.parse(new TextDecoder().decode(files.find((f) => f.name === 'record/record.json').data));
+  assert.equal((await checkRecord(rec)).state, 'intact');
+  rec.steps[2].device = 'Someone else';
+  const broken = await checkRecord(rec);
+  assert.equal(broken.state, 'broken');
+  assert.equal(broken.brokenAt, 3);
+  const removed = JSON.parse(new TextDecoder().decode(files.find((f) => f.name === 'record/record.json').data));
+  removed.steps.splice(4, 1);
+  assert.equal((await checkRecord(removed)).state, 'broken');
+});
+
+test('a proof file edited to claim another fingerprint no longer reaches the combined fingerprint', async () => {
+  const files = unzip(proof.bytes).files;
+  const pj = JSON.parse(new TextDecoder().decode(files.find((f) => f.name === 'proof.json').data));
+  pj.stages[0].fingerprint = toHex(fromHex(pj.stages[0].fingerprint).map((b, i) => (i === 0 ? b ^ 1 : b)));
+  const edited = zip(files.map((f) => (f.name === 'proof.json' ? { name: f.name, data: new TextEncoder().encode(JSON.stringify(pj)) } : f)));
+  const r = await checkFiles([{ name: 'proof.zip', bytes: edited }], offline);
+  assert.equal(r.stages[0].path, 'fail');
+});
+
+test('without a proof file the PDF is still fingerprinted and its seal checked, and nothing is claimed', async () => {
+  const r = await checkFiles([signed], offline);
+  assert.equal(r.proof, false);
+  assert.equal(r.summary.state, 'incomplete');
+  assert.equal(r.pdfs[0].seal.state, 'ok');
+});
+
+test('the built-in keys are the published files in certs/', () => {
+  const pem = (f) => readFileSync(new URL(`../certs/${f}`, import.meta.url), 'utf8').trim();
+  assert.deepEqual(PACTOGRAPH_SEAL_CERTS, [pem('pactograph-seal-preview.pem')]);
+  assert.deepEqual(PACTOGRAPH_LOG_KEYS, [pem('pactograph-log-key-preview.pem')]);
+});
+
+test('RIPEMD-160 (older OpenTimestamps calendars use it) gives the reference values', () => {
+  const t = (s) => toHex(ripemd160(new TextEncoder().encode(s)));
+  assert.equal(t(''), '9c1185a5c5e9fc54612808977ee8f548b2258d31');
+  assert.equal(t('abc'), '8eb208f7e05d987a9b044a8e98c6b087f15a0bfc');
+  assert.equal(t('message digest'), '5d0689ef49d2fae572b881b123a85ffa21595f36');
+});

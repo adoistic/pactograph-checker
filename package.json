@@ -1,0 +1,22 @@
+{
+  "name": "pactograph-checker",
+  "version": "1.0.0",
+  "description": "Check a Pactograph agreement against its outside records (Bitcoin via OpenTimestamps, RFC 3161 time-stamp authorities, the Sigstore log, the PDF seal, the record chain) without trusting Pactograph.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/pactograph-checker.mjs",
+  "bin": { "pactograph-check": "dist/pactograph-check.mjs" },
+  "files": ["dist", "src", "certs", "README.md", "FORMAT.md", "LICENSE", "VERSION"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/"
+  },
+  "repository": { "type": "git", "url": "https://github.com/adoistic/pactograph-checker.git" },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
