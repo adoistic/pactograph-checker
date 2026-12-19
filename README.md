@@ -29,6 +29,8 @@ Give it the signed PDF and its proof file (or the whole evidence pack). Each pie
   that the certificate is one of Pactograph's published seal certificates.
 - **The step-by-step record** (in the evidence pack). Each step carries the fingerprint of the one before it, so a
   changed, removed or reordered step shows up.
+- **The access history** (in the evidence pack): every open and download of the agreement's files, its own chain of
+  fingerprints, checked the same way.
 
 Results say only what the records show: "unaltered since it was recorded on …", or "does not match".
 
@@ -96,7 +98,7 @@ runs in browsers, Node.js and Cloudflare Workers.
 
 ## Versions
 
-The version is in [`VERSION`](VERSION) and each release is tagged (`v1.0.0`, `v1.0.1` …). Pactograph vendors a tagged commit of this
+The version is in [`VERSION`](VERSION) and each release is tagged (`v1.0.0`, `v1.1.0` …). Pactograph vendors a tagged commit of this
 repository and shows that version and commit on its check page and in every offline checker, with a link to the commit.
 
 A product of Thothica. Apache License 2.0.

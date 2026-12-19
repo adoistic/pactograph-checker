@@ -158,3 +158,25 @@ SHA-256( JSON.stringify([ 'pactograph:event:v1', prev_hash ?? '', agreement_id, 
 
 `seq` runs 1, 2, 3 … and each step's `prev_hash` is the hash of the step before (null for the first). The last step's hash
 is the record's latest fingerprint, which Pactograph witnesses daily in the same way as documents.
+
+### `access/access.json`
+
+The access history: every open, preview or download of the agreement's files (the original, the signed copy, the evidence
+pack, the proof file), with who (`who_kind`: member, signer, key or staff, and a label), how, the device and network, and
+for Thothica staff the reason. Its own chain, like the record:
+
+```jsonc
+{ "format": "pactograph-access/1", "agreement": { "id": "…", "title": "…" }, "chain": "intact", "hashRule": "…",
+  "entries": [ { "seq": 1, "agreement_id": "…", "workspace_id": "…", "at": 0, "who_kind": "member", "who_id": "…",
+                 "who_label": "…", "how": "download", "what": "signed", "reason_kind": null, "reason_ref": null,
+                 "held_until": null, "ip": "…", "user_agent": "…", "device": "…", "country": "…", "city": "…",
+                 "prev_hash": null, "hash": "<64 hex>" } ] }
+```
+
+```
+SHA-256( JSON.stringify([ 'pactograph:access:v1', prev_hash ?? '', agreement_id, workspace_id, seq, at, who_kind, who_id,
+                          who_label, how, what, reason_kind, reason_ref, held_until, ip, user_agent, device, country, city ]) )
+```
+
+The latest entry's hash is witnessed daily with the outside proofs. An entry held from view by a legal order is not in the
+pack until the hold ends (nor anything after it), so the chain in the file can always be checked from the file alone.

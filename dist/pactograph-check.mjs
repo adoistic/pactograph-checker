@@ -903,6 +903,45 @@ async function checkRecord(json2) {
   return { state: "intact", steps: steps.length, head: prev, detail: `All ${steps.length} steps are intact, each following from the one before it.` };
 }
 
+// src/access.ts
+function accessHashInput(e) {
+  return JSON.stringify([
+    "pactograph:access:v1",
+    e.prev_hash ?? "",
+    e.agreement_id,
+    e.workspace_id,
+    e.seq,
+    e.at,
+    e.who_kind,
+    e.who_id,
+    e.who_label,
+    e.how,
+    e.what ?? null,
+    e.reason_kind ?? null,
+    e.reason_ref ?? null,
+    e.held_until ?? null,
+    e.ip ?? null,
+    e.user_agent ?? null,
+    e.device ?? null,
+    e.country ?? null,
+    e.city ?? null
+  ]);
+}
+async function checkAccess(json2) {
+  const a = json2;
+  if (!a || a.format !== "pactograph-access/1" || !Array.isArray(a.entries)) return { state: "unreadable", detail: "This is not a Pactograph access history." };
+  const rows = [...a.entries].sort((x, y) => x.seq - y.seq);
+  let prev = null;
+  for (let i = 0; i < rows.length; i++) {
+    const r2 = rows[i];
+    if (r2.seq !== i + 1 || (r2.prev_hash ?? null) !== prev || toHex(await sha256(utf8(accessHashInput(r2)))) !== r2.hash) {
+      return { state: "broken", entries: rows.length, brokenAt: r2.seq, detail: `Entry ${r2.seq} of the access history does not follow from the one before it, or was changed.` };
+    }
+    prev = r2.hash;
+  }
+  return { state: "intact", entries: rows.length, head: prev, detail: rows.length ? `All ${rows.length} entries of the access history are intact, each following from the one before it.` : "No one had opened or downloaded the files when this pack was made." };
+}
+
 // src/seal.ts
 var OID_SIGNED_DATA2 = "1.2.840.113549.1.7.2";
 var OID_MESSAGE_DIGEST2 = "1.2.840.113549.1.9.4";
@@ -1005,7 +1044,7 @@ async function checkPdfSeal(pdf, knownCertSha256 = []) {
 }
 
 // src/version.ts
-var CHECKER_VERSION = "1.0.1";
+var CHECKER_VERSION = "1.1.0";
 var CHECKER_REPO = "https://github.com/adoistic/pactograph-checker";
 var CHECKER_COMMIT = /^[0-9a-f]{7,40}$/.test("") ? "" : null;
 function checkerSourceUrl(commit = CHECKER_COMMIT) {
@@ -1026,11 +1065,13 @@ async function checkFiles(files2, opts = {}) {
     pdfs: [],
     stages: [],
     record: null,
+    access: null,
     summary: { state: "incomplete", text: "" }
   };
   const pdfs = [];
   let proof = null;
   let record = null;
+  let access = null;
   const loose = /* @__PURE__ */ new Map();
   for (const f of files2) {
     if (isPdf(f.bytes)) {
@@ -1041,12 +1082,19 @@ async function checkFiles(files2, opts = {}) {
           const base = z.name.split("/").pop();
           if (/\.pdf$/i.test(base) && base !== "certificate.pdf" && isPdf(z.data)) pdfs.push({ name: base, bytes: z.data });
           if (/(^|\/)record\/record\.json$/.test(z.name)) record = JSON.parse(new TextDecoder().decode(z.data));
+          if (/(^|\/)access\/access\.json$/.test(z.name)) access = JSON.parse(new TextDecoder().decode(z.data));
         }
       } catch {
       }
       const p = readProofInput(f.bytes);
       if (!("error" in p)) proof = p;
       else if (!report.error) report.error = `${f.name}: ${p.error}`;
+    } else if (/access\.json$/i.test(f.name)) {
+      try {
+        access = JSON.parse(new TextDecoder().decode(f.bytes));
+      } catch {
+        report.error = `${f.name}: not a Pactograph access history`;
+      }
     } else if (/record\.json$/i.test(f.name)) {
       try {
         record = JSON.parse(new TextDecoder().decode(f.bytes));
@@ -1087,6 +1135,7 @@ async function checkFiles(files2, opts = {}) {
     report.pdfs.push({ name: f.name, sha256: sha, stage, seal: await checkPdfSeal(f.bytes, known) });
   }
   if (record) report.record = await checkRecord(record);
+  if (access) report.access = await checkAccess(access);
   report.summary = summarise(report);
   return report;
 }
@@ -1140,6 +1189,7 @@ ${s.stage === "signed" ? "The signed copy" : "The original, as sent"}: ${s.finge
   }
   if (r.record) console.log(`
 The record: ${r.record.detail}`);
+  if (r.access) console.log(`The access history: ${r.access.detail}`);
   console.log(`
 Checker ${r.checker.version} (${r.checker.source})`);
 }

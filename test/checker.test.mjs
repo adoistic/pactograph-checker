@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkFiles, checkRecord, fromHex, PACTOGRAPH_LOG_KEYS, PACTOGRAPH_SEAL_CERTS, ripemd160, toHex, unzip, zip } from '../dist/pactograph-checker.mjs';
+import { accessHashInput, checkAccess, checkFiles, checkRecord, fromHex, PACTOGRAPH_LOG_KEYS, PACTOGRAPH_SEAL_CERTS, ripemd160, sha256, toHex, unzip, zip } from '../dist/pactograph-checker.mjs';
 
 const read = (p) => ({ name: p.split('/').pop(), bytes: new Uint8Array(readFileSync(new URL(`../${p}`, import.meta.url))) });
 const signed = read('samples/sample-signed.pdf');
@@ -83,4 +83,24 @@ test('RIPEMD-160 (older OpenTimestamps calendars use it) gives the reference val
   assert.equal(t(''), '9c1185a5c5e9fc54612808977ee8f548b2258d31');
   assert.equal(t('abc'), '8eb208f7e05d987a9b044a8e98c6b087f15a0bfc');
   assert.equal(t('message digest'), '5d0689ef49d2fae572b881b123a85ffa21595f36');
+});
+
+test('an access history is checked like the record: intact, and broken by one changed entry', async () => {
+  const entries = [];
+  let prev = null;
+  for (let seq = 1; seq <= 3; seq++) {
+    const e = { agreement_id: 'ag_example', workspace_id: 'w_example', seq, at: 1797667000000 + seq, who_kind: seq === 2 ? 'signer' : 'member', who_id: `id${seq}`, who_label: `Person ${seq}`, how: 'download', what: 'signed', reason_kind: null, reason_ref: null, held_until: null, ip: '192.0.2.1', user_agent: 'Example', device: 'Mac · Safari', country: 'IN', city: null, prev_hash: prev, hash: '' };
+    e.hash = toHex(await sha256(new TextEncoder().encode(accessHashInput(e))));
+    entries.push(e);
+    prev = e.hash;
+  }
+  const json = { format: 'pactograph-access/1', entries };
+  assert.equal((await checkAccess(json)).state, 'intact');
+  const changed = structuredClone(json);
+  changed.entries[1].who_label = 'Someone else';
+  const r = await checkAccess(changed);
+  assert.equal(r.state, 'broken');
+  assert.equal(r.brokenAt, 2);
+  const empty = await checkAccess({ format: 'pactograph-access/1', entries: [] });
+  assert.equal(empty.state, 'intact');
 });

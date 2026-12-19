@@ -3,6 +3,7 @@ export { checkFiles, type CheckReport, type CheckOptions, type InputFile, type C
 export { checkProofInput, readProofInput, PROOF_FORMAT, type CheckedStage, type CheckFileResult, type CheckState, type ExplorerAnswer } from './check';
 export { checkPdfSeal, certFingerprints, type SealCheck } from './seal';
 export { checkRecord, stepHash, stepHashInput, type RecordCheck, type RecordStep } from './record';
+export { checkAccess, accessHashInput, type AccessCheck, type AccessEntryRow } from './access';
 export { verifyTimeStampSignature, TSA_ROOT_KEYS } from './cms';
 export { readTimeStampResponse } from './tsa';
 export { readDetachedFile, attestationsOf, parseTimestamp } from './ots';

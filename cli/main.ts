@@ -34,6 +34,7 @@ if (json) {
     console.log(`  ${mark(s.log.status)} Sigstore: ${s.log.detail}${s.log.url ? ` ${s.log.url}` : ''}`);
   }
   if (r.record) console.log(`\nThe record: ${r.record.detail}`);
+  if (r.access) console.log(`The access history: ${r.access.detail}`);
   console.log(`\nChecker ${r.checker.version} (${r.checker.source})`);
 }
 process.exit(r.summary.state === 'unaltered' ? 0 : r.summary.state === 'no_match' ? 1 : 2);

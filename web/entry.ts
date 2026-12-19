@@ -58,6 +58,10 @@ async function run(list: File[]): Promise<void> {
   for (const s of r.stages) nodes.push(stageCard(r, s));
   if (r.proof) for (const p of r.pdfs.filter((x) => !x.stage)) nodes.push(el('section', { class: 'card' }, el('h2', {}, `The PDF you dropped: ${p.name}`), row('Fingerprint (SHA-256)', 'fail', `${p.sha256}: not in this proof.`), sealRow(p.seal)));
   if (!r.proof) for (const p of r.pdfs) nodes.push(el('section', { class: 'card' }, el('h2', {}, p.name), row('Fingerprint (SHA-256)', 'missing', p.sha256, [], 'Worked out'), sealRow(p.seal)));
+  if (r.access) {
+    const state = r.access.state === 'intact' ? 'ok' : 'fail';
+    nodes.push(el('section', { class: 'card' }, el('h2', {}, 'The access history'), row('Chain of fingerprints', state, r.access.detail, [], r.access.state === 'intact' ? 'Intact' : r.access.state === 'broken' ? 'Broken' : 'Unreadable')));
+  }
   if (r.record) {
     const state = r.record.state === 'intact' ? 'ok' : 'fail';
     nodes.push(el('section', { class: 'card' }, el('h2', {}, 'The step-by-step record'), row('Chain of fingerprints', state, r.record.detail, [], r.record.state === 'intact' ? 'Intact' : r.record.state === 'broken' ? 'Broken' : 'Unreadable')));

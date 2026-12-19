@@ -6,6 +6,7 @@ import { PACTOGRAPH_SEAL_CERTS } from './certs';
 import { checkProofInput, readProofInput, type CheckedStage, type ProofInput } from './check';
 import { confirmWithExplorers, type Fetch } from './explorers';
 import { checkRecord, type RecordCheck } from './record';
+import { checkAccess, type AccessCheck } from './access';
 import { certFingerprints, checkPdfSeal, type SealCheck } from './seal';
 import { CHECKER_COMMIT, CHECKER_VERSION, checkerSourceUrl } from './version';
 import { unzip } from './zip';
@@ -23,6 +24,8 @@ export type CheckReport = {
   pdfs: CheckedPdf[];
   stages: CheckedStage[];
   record: RecordCheck | null;
+  /** The access history (access/access.json in an evidence pack). */
+  access: AccessCheck | null;
   summary: { state: 'unaltered' | 'no_match' | 'incomplete'; text: string };
 };
 
@@ -48,11 +51,13 @@ export async function checkFiles(files: InputFile[], opts: CheckOptions = {}): P
     pdfs: [],
     stages: [],
     record: null,
+    access: null,
     summary: { state: 'incomplete', text: '' },
   };
   const pdfs: InputFile[] = [];
   let proof: ProofInput | null = null;
   let record: unknown = null;
+  let access: unknown = null;
   const loose = new Map<string, Uint8Array>();
   for (const f of files) {
     if (isPdf(f.bytes)) {
@@ -63,6 +68,7 @@ export async function checkFiles(files: InputFile[], opts: CheckOptions = {}): P
           const base = z.name.split('/').pop()!;
           if (/\.pdf$/i.test(base) && base !== 'certificate.pdf' && isPdf(z.data)) pdfs.push({ name: base, bytes: z.data });
           if (/(^|\/)record\/record\.json$/.test(z.name)) record = JSON.parse(new TextDecoder().decode(z.data));
+          if (/(^|\/)access\/access\.json$/.test(z.name)) access = JSON.parse(new TextDecoder().decode(z.data));
         }
       } catch {
         /* read as a proof file below */
@@ -70,6 +76,12 @@ export async function checkFiles(files: InputFile[], opts: CheckOptions = {}): P
       const p = readProofInput(f.bytes);
       if (!('error' in p)) proof = p;
       else if (!report.error) report.error = `${f.name}: ${p.error}`;
+    } else if (/access\.json$/i.test(f.name)) {
+      try {
+        access = JSON.parse(new TextDecoder().decode(f.bytes));
+      } catch {
+        report.error = `${f.name}: not a Pactograph access history`;
+      }
     } else if (/record\.json$/i.test(f.name)) {
       try {
         record = JSON.parse(new TextDecoder().decode(f.bytes));
@@ -108,6 +120,7 @@ export async function checkFiles(files: InputFile[], opts: CheckOptions = {}): P
     report.pdfs.push({ name: f.name, sha256: sha, stage, seal: await checkPdfSeal(f.bytes, known) });
   }
   if (record) report.record = await checkRecord(record);
+  if (access) report.access = await checkAccess(access);
   report.summary = summarise(report);
   return report;
 }
@@ -128,4 +141,4 @@ function summarise(r: CheckReport): CheckReport['summary'] {
   return { state: 'unaltered', text: `${which} is unaltered since it was recorded on ${readable(times[0]!)}.` };
 }
 
-export type { CheckedStage, SealCheck, RecordCheck };
+export type { CheckedStage, SealCheck, RecordCheck, AccessCheck };
