@@ -35,6 +35,45 @@ test('a copy changed by one character does not match, and its seal says so', asy
   assert.equal(r.pdfs[0].seal.state, 'broken');
 });
 
+test('a changed copy checked beside the genuine evidence pack does not match: the headline is about the file given', async () => {
+  const r = await checkFiles([altered, pack], offline);
+  assert.equal(r.summary.state, 'no_match');
+  assert.match(r.summary.text, /^Does not match/);
+  const given = r.pdfs.find((p) => p.from === 'given');
+  assert.equal(given.stage, null);
+  assert.equal(given.name, 'sample-altered.pdf');
+  // the pack's own PDFs are still listed, marked as coming from the pack
+  assert.ok(r.pdfs.filter((p) => p.from === 'pack').every((p) => p.stage));
+  // and in either order
+  assert.equal((await checkFiles([pack, altered], offline)).summary.state, 'no_match');
+});
+
+test('the genuine copy beside its evidence pack is unaltered, and counts as given', async () => {
+  for (const files of [[signed, pack], [pack, signed]]) {
+    const r = await checkFiles(files, offline);
+    assert.equal(r.summary.state, 'unaltered');
+    assert.equal(r.pdfs.find((p) => p.stage === 'signed').from, 'given');
+  }
+});
+
+test('a proof file made before the signed copy was batched is still being recorded, not a mismatch', async () => {
+  const files = unzip(proof.bytes).files;
+  const pj = JSON.parse(new TextDecoder().decode(files.find((f) => f.name === 'proof.json').data));
+  const s = pj.stages.find((x) => x.stage === 'signed');
+  // what Pactograph writes for a fingerprint still waiting for its batch
+  Object.assign(s, { path: null, root: null, batchedAt: null, note: 'Waiting for the next batch (every few minutes). Download the proof file again later.' });
+  delete s.bitcoin;
+  delete s.timestamps;
+  delete s.log;
+  const early = zip(files.filter((f) => !f.name.startsWith('signed/')).map((f) => (f.name === 'proof.json' ? { name: f.name, data: new TextEncoder().encode(JSON.stringify(pj)) } : f)));
+  const r = await checkFiles([signed, { name: 'early-proof.zip', bytes: early }], offline);
+  assert.equal(r.stages.find((x) => x.stage === 'signed').path, 'pending');
+  assert.equal(r.summary.state, 'incomplete');
+  assert.match(r.summary.text, /has not been combined into a batch yet/);
+  // a changed copy against the same early proof still does not match
+  assert.equal((await checkFiles([altered, { name: 'early-proof.zip', bytes: early }], offline)).summary.state, 'no_match');
+});
+
 test('the evidence pack on its own: the PDFs, the proof and the record, all intact', async () => {
   const r = await checkFiles([pack], offline);
   assert.equal(r.summary.state, 'unaltered');

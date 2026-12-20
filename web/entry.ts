@@ -30,17 +30,17 @@ function sealRow(seal: SealCheck): HTMLElement {
 function stageCard(r: CheckReport, s: CheckedStage): HTMLElement {
   const card = el('section', { class: 'card' }, el('h2', {}, s.stage === 'signed' ? 'The signed copy' : 'The original, as sent for signing'));
   const pdf = r.pdfs.find((p) => p.sha256 === s.fingerprint);
-  const anyMatch = r.pdfs.some((p) => p.stage);
+  const anyMatch = r.pdfs.some((p) => p.stage && p.from === 'given') || (!r.pdfs.some((p) => p.from === 'given') && r.pdfs.some((p) => p.stage));
   const which = s.stage === 'signed' ? 'the signed PDF' : 'the original PDF (as sent)';
   card.append(
     pdf
-      ? row('Fingerprint (SHA-256)', 'ok', `${pdf.name} has this fingerprint: ${s.fingerprint}`)
+      ? row('Fingerprint (SHA-256)', 'ok', `${pdf.name}${pdf.from === 'pack' ? ' (inside the evidence pack)' : ''} has this fingerprint: ${s.fingerprint}`)
       : r.pdfs.length && !anyMatch
         ? row('Fingerprint (SHA-256)', 'fail', `None of the PDFs you dropped has the fingerprint in this proof (${s.fingerprint}). A changed file, even by one character, has a different fingerprint.`)
         : row('Fingerprint (SHA-256)', 'missing', `Drop ${which} too, to check it is this file (${s.fingerprint}).`, [], 'Not given'),
   );
   if (pdf && s.stage === 'signed') card.append(sealRow(pdf.seal));
-  card.append(row('Path to the combined fingerprint', s.path, s.path === 'ok' ? `The fingerprint, mixed with its secret value, leads to the combined fingerprint ${s.root}.` : s.path === 'pending' ? 'Not batched yet.' : 'The path does not lead to the combined fingerprint: the proof file does not belong to this fingerprint, or it was edited.'));
+  card.append(row('Path to the combined fingerprint', s.path, s.path === 'ok' ? `The fingerprint, mixed with its secret value, leads to the combined fingerprint ${s.root}.` : s.path === 'pending' ? 'Not combined yet: the fingerprint joins the next batch within a few minutes. Download the proof file again later.' : 'The path does not lead to the combined fingerprint: the proof file does not belong to this fingerprint, or it was edited.'));
   card.append(row('Bitcoin (OpenTimestamps)', s.bitcoin.status, s.bitcoin.detail, s.bitcoin.explorers.filter((e) => e.url).map((e) => ({ href: e.url!, label: `See it on ${e.name}` }))));
   for (const t of s.timestamps) card.append(row(`Time stamp: ${t.authority}`, t.status, t.detail));
   card.append(row('Sigstore public log', s.log.status, s.log.detail, s.log.url ? [{ href: s.log.url, label: 'See the entry' }] : []));

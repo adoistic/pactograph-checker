@@ -1,4 +1,4 @@
-// pactograph-checker 1.2.1 (Apache-2.0): https://github.com/adoistic/pactograph-checker
+// pactograph-checker 1.2.2 (Apache-2.0): https://github.com/adoistic/pactograph-checker
 // src/bytes.ts
 var enc = new TextEncoder();
 var utf8 = (s) => enc.encode(s);
@@ -1157,7 +1157,7 @@ async function checkPdfSeal(pdf, knownCertSha256 = []) {
 }
 
 // src/version.ts
-var CHECKER_VERSION = "1.2.1";
+var CHECKER_VERSION = "1.2.2";
 var CHECKER_REPO = "https://github.com/adoistic/pactograph-checker";
 var CHECKER_COMMIT = /^[0-9a-f]{7,40}$/.test("") ? "" : null;
 function checkerSourceUrl(commit = CHECKER_COMMIT) {
@@ -1188,12 +1188,12 @@ async function checkFiles(files, opts = {}) {
   const loose = /* @__PURE__ */ new Map();
   for (const f of files) {
     if (isPdf(f.bytes)) {
-      pdfs.push(f);
+      pdfs.push({ ...f, from: "given" });
     } else if (isZip(f.bytes)) {
       try {
         for (const z of unzip(f.bytes).files) {
           const base = z.name.split("/").pop();
-          if (/\.pdf$/i.test(base) && base !== "certificate.pdf" && isPdf(z.data)) pdfs.push({ name: base, bytes: z.data });
+          if (/\.pdf$/i.test(base) && base !== "certificate.pdf" && isPdf(z.data)) pdfs.push({ name: base, bytes: z.data, from: "pack" });
           if (/(^|\/)record\/record\.json$/.test(z.name)) record = JSON.parse(new TextDecoder().decode(z.data));
           if (/(^|\/)access\/access\.json$/.test(z.name)) access = JSON.parse(new TextDecoder().decode(z.data));
         }
@@ -1243,9 +1243,13 @@ async function checkFiles(files, opts = {}) {
   }
   for (const f of pdfs) {
     const sha = toHex(await sha256(f.bytes));
-    if (report.pdfs.some((p) => p.sha256 === sha)) continue;
+    const seen = report.pdfs.find((p) => p.sha256 === sha);
+    if (seen) {
+      if (f.from === "given") Object.assign(seen, { from: "given", name: f.name });
+      continue;
+    }
     const stage = report.stages.find((s) => s.fingerprint === sha)?.stage ?? null;
-    report.pdfs.push({ name: f.name, sha256: sha, stage, seal: await checkPdfSeal(f.bytes, known) });
+    report.pdfs.push({ name: f.name, sha256: sha, stage, seal: await checkPdfSeal(f.bytes, known), from: f.from });
   }
   if (record) report.record = await checkRecord(record);
   if (access) report.access = await checkAccess(access);
@@ -1255,8 +1259,17 @@ async function checkFiles(files, opts = {}) {
 function summarise(r) {
   if (!r.proof) return { state: "incomplete", text: r.error ?? "Add the proof file (proof.json, the proof .zip or the evidence pack) to check the PDF against the outside records." };
   if (r.pdfs.length === 0) return { state: "incomplete", text: "Add the PDF too, to check that it is the file in this proof." };
-  if (!r.pdfs.some((p) => p.stage)) return { state: "no_match", text: "Does not match. The PDF is not the file in this proof: it has been changed, or it is a different file." };
-  const main = r.stages.find((s) => s.stage === "signed" && r.pdfs.some((p) => p.sha256 === s.fingerprint)) ?? r.stages.find((s) => r.pdfs.some((p) => p.sha256 === s.fingerprint));
+  const given = r.pdfs.filter((p) => p.from === "given");
+  const judged = given.length ? given : r.pdfs;
+  const stranger = judged.find((p) => !p.stage);
+  if (stranger) {
+    const which2 = judged.length === 1 ? "The PDF" : stranger.name;
+    return { state: "no_match", text: `Does not match. ${which2} is not the file in this proof: it has been changed, or it is a different file.` };
+  }
+  const main = r.stages.find((s) => s.stage === "signed" && judged.some((p) => p.sha256 === s.fingerprint)) ?? r.stages.find((s) => judged.some((p) => p.sha256 === s.fingerprint));
+  if (main.path === "pending") {
+    return { state: "incomplete", text: "The PDF is the file in this proof, but its fingerprint has not been combined into a batch yet (this happens every few minutes). Download the proof file or the evidence pack again later to check it against the outside records." };
+  }
   if (main.path !== "ok") return { state: "no_match", text: "Does not match. The proof file does not lead from this PDF to the records it names." };
   const times = [
     ...main.bitcoin.status === "ok" && main.bitcoin.blockTime ? [main.bitcoin.blockTime] : [],

@@ -24,7 +24,7 @@ if (json) {
   const mark = (s: string) => ({ ok: '✓', pending: '…', fail: '✗', missing: '-' })[s] ?? s;
   console.log(r.summary.text);
   if (r.title) console.log(`"${r.title}"`);
-  for (const p of r.pdfs) console.log(`\n${p.name}\n  fingerprint ${p.sha256}${p.stage ? ` (the ${p.stage} copy in the proof)` : ''}\n  ${mark(p.seal.state === 'ok' && p.seal.known !== false ? 'ok' : p.seal.state === 'none' ? 'missing' : 'fail')} seal: ${p.seal.detail}`);
+  for (const p of r.pdfs) console.log(`\n${p.name}${p.from === 'pack' ? ' (inside the evidence pack)' : ''}\n  fingerprint ${p.sha256}${p.stage ? ` (the ${p.stage} copy in the proof)` : ' (NOT in this proof)'}\n  ${mark(p.seal.state === 'ok' && p.seal.known !== false ? 'ok' : p.seal.state === 'none' ? 'missing' : 'fail')} seal: ${p.seal.detail}`);
   for (const s of r.stages) {
     console.log(`\n${s.stage === 'signed' ? 'The signed copy' : 'The original, as sent'}: ${s.fingerprint}`);
     console.log(`  ${mark(s.path)} path to the combined fingerprint ${s.root ?? ''}`);

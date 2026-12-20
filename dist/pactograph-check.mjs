@@ -1048,7 +1048,7 @@ async function checkPdfSeal(pdf, knownCertSha256 = []) {
 }
 
 // src/version.ts
-var CHECKER_VERSION = "1.2.1";
+var CHECKER_VERSION = "1.2.2";
 var CHECKER_REPO = "https://github.com/adoistic/pactograph-checker";
 var CHECKER_COMMIT = /^[0-9a-f]{7,40}$/.test("") ? "" : null;
 function checkerSourceUrl(commit = CHECKER_COMMIT) {
@@ -1079,12 +1079,12 @@ async function checkFiles(files2, opts = {}) {
   const loose = /* @__PURE__ */ new Map();
   for (const f of files2) {
     if (isPdf(f.bytes)) {
-      pdfs.push(f);
+      pdfs.push({ ...f, from: "given" });
     } else if (isZip(f.bytes)) {
       try {
         for (const z of unzip(f.bytes).files) {
           const base = z.name.split("/").pop();
-          if (/\.pdf$/i.test(base) && base !== "certificate.pdf" && isPdf(z.data)) pdfs.push({ name: base, bytes: z.data });
+          if (/\.pdf$/i.test(base) && base !== "certificate.pdf" && isPdf(z.data)) pdfs.push({ name: base, bytes: z.data, from: "pack" });
           if (/(^|\/)record\/record\.json$/.test(z.name)) record = JSON.parse(new TextDecoder().decode(z.data));
           if (/(^|\/)access\/access\.json$/.test(z.name)) access = JSON.parse(new TextDecoder().decode(z.data));
         }
@@ -1134,9 +1134,13 @@ async function checkFiles(files2, opts = {}) {
   }
   for (const f of pdfs) {
     const sha = toHex(await sha256(f.bytes));
-    if (report.pdfs.some((p) => p.sha256 === sha)) continue;
+    const seen = report.pdfs.find((p) => p.sha256 === sha);
+    if (seen) {
+      if (f.from === "given") Object.assign(seen, { from: "given", name: f.name });
+      continue;
+    }
     const stage = report.stages.find((s) => s.fingerprint === sha)?.stage ?? null;
-    report.pdfs.push({ name: f.name, sha256: sha, stage, seal: await checkPdfSeal(f.bytes, known) });
+    report.pdfs.push({ name: f.name, sha256: sha, stage, seal: await checkPdfSeal(f.bytes, known), from: f.from });
   }
   if (record) report.record = await checkRecord(record);
   if (access) report.access = await checkAccess(access);
@@ -1146,8 +1150,17 @@ async function checkFiles(files2, opts = {}) {
 function summarise(r2) {
   if (!r2.proof) return { state: "incomplete", text: r2.error ?? "Add the proof file (proof.json, the proof .zip or the evidence pack) to check the PDF against the outside records." };
   if (r2.pdfs.length === 0) return { state: "incomplete", text: "Add the PDF too, to check that it is the file in this proof." };
-  if (!r2.pdfs.some((p) => p.stage)) return { state: "no_match", text: "Does not match. The PDF is not the file in this proof: it has been changed, or it is a different file." };
-  const main = r2.stages.find((s) => s.stage === "signed" && r2.pdfs.some((p) => p.sha256 === s.fingerprint)) ?? r2.stages.find((s) => r2.pdfs.some((p) => p.sha256 === s.fingerprint));
+  const given = r2.pdfs.filter((p) => p.from === "given");
+  const judged = given.length ? given : r2.pdfs;
+  const stranger = judged.find((p) => !p.stage);
+  if (stranger) {
+    const which2 = judged.length === 1 ? "The PDF" : stranger.name;
+    return { state: "no_match", text: `Does not match. ${which2} is not the file in this proof: it has been changed, or it is a different file.` };
+  }
+  const main = r2.stages.find((s) => s.stage === "signed" && judged.some((p) => p.sha256 === s.fingerprint)) ?? r2.stages.find((s) => judged.some((p) => p.sha256 === s.fingerprint));
+  if (main.path === "pending") {
+    return { state: "incomplete", text: "The PDF is the file in this proof, but its fingerprint has not been combined into a batch yet (this happens every few minutes). Download the proof file or the evidence pack again later to check it against the outside records." };
+  }
   if (main.path !== "ok") return { state: "no_match", text: "Does not match. The proof file does not lead from this PDF to the records it names." };
   const times = [
     ...main.bitcoin.status === "ok" && main.bitcoin.blockTime ? [main.bitcoin.blockTime] : [],
@@ -1179,8 +1192,8 @@ if (json) {
   console.log(r.summary.text);
   if (r.title) console.log(`"${r.title}"`);
   for (const p of r.pdfs) console.log(`
-${p.name}
-  fingerprint ${p.sha256}${p.stage ? ` (the ${p.stage} copy in the proof)` : ""}
+${p.name}${p.from === "pack" ? " (inside the evidence pack)" : ""}
+  fingerprint ${p.sha256}${p.stage ? ` (the ${p.stage} copy in the proof)` : " (NOT in this proof)"}
   ${mark(p.seal.state === "ok" && p.seal.known !== false ? "ok" : p.seal.state === "none" ? "missing" : "fail")} seal: ${p.seal.detail}`);
   for (const s of r.stages) {
     console.log(`

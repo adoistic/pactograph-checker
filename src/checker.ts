@@ -13,7 +13,10 @@ import { unzip } from './zip';
 
 export type InputFile = { name: string; bytes: Uint8Array };
 
-export type CheckedPdf = { name: string; sha256: string; stage: 'signed' | 'sent' | null; seal: SealCheck };
+type FoundPdf = InputFile & { from: 'given' | 'pack' };
+
+/** `from`: 'given' when the PDF was handed to the checker itself, 'pack' when it came out of an evidence pack. */
+export type CheckedPdf = { name: string; sha256: string; stage: 'signed' | 'sent' | null; seal: SealCheck; from: 'given' | 'pack' };
 
 export type CheckReport = {
   checker: { version: string; commit: string | null; source: string };
@@ -54,19 +57,19 @@ export async function checkFiles(files: InputFile[], opts: CheckOptions = {}): P
     access: null,
     summary: { state: 'incomplete', text: '' },
   };
-  const pdfs: InputFile[] = [];
+  const pdfs: FoundPdf[] = [];
   let proof: ProofInput | null = null;
   let record: unknown = null;
   let access: unknown = null;
   const loose = new Map<string, Uint8Array>();
   for (const f of files) {
     if (isPdf(f.bytes)) {
-      pdfs.push(f);
+      pdfs.push({ ...f, from: 'given' });
     } else if (isZip(f.bytes)) {
       try {
         for (const z of unzip(f.bytes).files) {
           const base = z.name.split('/').pop()!;
-          if (/\.pdf$/i.test(base) && base !== 'certificate.pdf' && isPdf(z.data)) pdfs.push({ name: base, bytes: z.data });
+          if (/\.pdf$/i.test(base) && base !== 'certificate.pdf' && isPdf(z.data)) pdfs.push({ name: base, bytes: z.data, from: 'pack' });
           if (/(^|\/)record\/record\.json$/.test(z.name)) record = JSON.parse(new TextDecoder().decode(z.data));
           if (/(^|\/)access\/access\.json$/.test(z.name)) access = JSON.parse(new TextDecoder().decode(z.data));
         }
@@ -115,9 +118,14 @@ export async function checkFiles(files: InputFile[], opts: CheckOptions = {}): P
   }
   for (const f of pdfs) {
     const sha = toHex(await sha256(f.bytes));
-    if (report.pdfs.some((p) => p.sha256 === sha)) continue;
+    const seen = report.pdfs.find((p) => p.sha256 === sha);
+    if (seen) {
+      // the same file given directly and inside a pack counts as given
+      if (f.from === 'given') Object.assign(seen, { from: 'given', name: f.name });
+      continue;
+    }
     const stage = report.stages.find((s) => s.fingerprint === sha)?.stage ?? null;
-    report.pdfs.push({ name: f.name, sha256: sha, stage, seal: await checkPdfSeal(f.bytes, known) });
+    report.pdfs.push({ name: f.name, sha256: sha, stage, seal: await checkPdfSeal(f.bytes, known), from: f.from });
   }
   if (record) report.record = await checkRecord(record);
   if (access) report.access = await checkAccess(access);
@@ -125,11 +133,24 @@ export async function checkFiles(files: InputFile[], opts: CheckOptions = {}): P
   return report;
 }
 
+/**
+ * The headline is about the PDFs the person gave. The PDFs inside an evidence pack are judged only when no PDF was given
+ * (the pack on its own); a changed copy checked beside a genuine pack does not match, whatever the pack holds.
+ */
 function summarise(r: CheckReport): CheckReport['summary'] {
   if (!r.proof) return { state: 'incomplete', text: r.error ?? 'Add the proof file (proof.json, the proof .zip or the evidence pack) to check the PDF against the outside records.' };
   if (r.pdfs.length === 0) return { state: 'incomplete', text: 'Add the PDF too, to check that it is the file in this proof.' };
-  if (!r.pdfs.some((p) => p.stage)) return { state: 'no_match', text: 'Does not match. The PDF is not the file in this proof: it has been changed, or it is a different file.' };
-  const main = r.stages.find((s) => s.stage === 'signed' && r.pdfs.some((p) => p.sha256 === s.fingerprint)) ?? r.stages.find((s) => r.pdfs.some((p) => p.sha256 === s.fingerprint))!;
+  const given = r.pdfs.filter((p) => p.from === 'given');
+  const judged = given.length ? given : r.pdfs;
+  const stranger = judged.find((p) => !p.stage);
+  if (stranger) {
+    const which = judged.length === 1 ? 'The PDF' : stranger.name;
+    return { state: 'no_match', text: `Does not match. ${which} is not the file in this proof: it has been changed, or it is a different file.` };
+  }
+  const main = r.stages.find((s) => s.stage === 'signed' && judged.some((p) => p.sha256 === s.fingerprint)) ?? r.stages.find((s) => judged.some((p) => p.sha256 === s.fingerprint))!;
+  if (main.path === 'pending') {
+    return { state: 'incomplete', text: 'The PDF is the file in this proof, but its fingerprint has not been combined into a batch yet (this happens every few minutes). Download the proof file or the evidence pack again later to check it against the outside records.' };
+  }
   if (main.path !== 'ok') return { state: 'no_match', text: 'Does not match. The proof file does not lead from this PDF to the records it names.' };
   const times = [
     ...(main.bitcoin.status === 'ok' && main.bitcoin.blockTime ? [main.bitcoin.blockTime] : []),

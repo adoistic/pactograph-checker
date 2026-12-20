@@ -34,7 +34,9 @@ Give it the signed PDF and its proof file (or the whole evidence pack). Each pie
 - **The access history** (in the evidence pack): every open and download of the agreement's files, its own chain of
   fingerprints, checked the same way.
 
-Results say only what the records show: "unaltered since it was recorded on …", or "does not match".
+Results say only what the records show: "unaltered since it was recorded on …", "does not match", or, for a proof
+file made in the first minutes after signing, that the fingerprint has not been combined into a batch yet. Given a PDF
+and an evidence pack, the result is about the PDF you give, not the copy inside the pack.
 
 **What the proof shows:** this exact file existed at the times shown and has not changed since. **What it does not
 show:** who a person really is, or that they agreed freely. Pactograph is a signing tool, never a party to an agreement.
