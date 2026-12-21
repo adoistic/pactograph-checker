@@ -750,6 +750,7 @@ async function checkStage(s, files2, opts) {
   };
   const otsName = s.bitcoin?.file ?? [...files2.keys()].find((n) => n.endsWith(".ots") && (s.file ? n === `${s.file}.ots` : true));
   const ots = otsName ? files2.get(otsName) : void 0;
+  if (!ots && s.bitcoin?.file) out.bitcoin = { ...out.bitcoin, detail: `OpenTimestamps file not given: drop the proof .zip or the whole evidence pack, which hold ${s.bitcoin.file}.` };
   if (ots) {
     try {
       const { fileSha256, node } = await readDetachedFile(ots);
@@ -787,7 +788,8 @@ async function checkStage(s, files2, opts) {
     const authority = typeof t.authority === "string" ? t.authority.slice(0, 80) : "Time-stamp authority";
     const der2 = t.file ? files2.get(t.file) : void 0;
     if (!der2) {
-      out.timestamps.push({ authority, status: "missing", time: null, signature: "missing", signer: null, detail: "Not in this proof file yet." });
+      const detail = t.file ? "Time-stamp file not given: drop the proof .zip or the whole evidence pack, which hold it." : "Not in this proof file yet.";
+      out.timestamps.push({ authority, status: "missing", time: null, signature: "missing", signer: null, detail });
       continue;
     }
     try {
@@ -811,6 +813,7 @@ async function checkStage(s, files2, opts) {
   }
   const logName = s.log?.file ?? void 0;
   const logBytes = logName ? files2.get(logName) : void 0;
+  if (!logBytes && logName) out.log = { ...out.log, detail: "Sigstore entry not given: drop the proof .zip or the whole evidence pack, which hold it." };
   if (logBytes && root) {
     try {
       const entry = await acceptRekorEntry(JSON.parse(dec.decode(logBytes)), root);
@@ -1048,7 +1051,7 @@ async function checkPdfSeal(pdf, knownCertSha256 = []) {
 }
 
 // src/version.ts
-var CHECKER_VERSION = "1.2.2";
+var CHECKER_VERSION = "1.2.3";
 var CHECKER_REPO = "https://github.com/adoistic/pactograph-checker";
 var CHECKER_COMMIT = /^[0-9a-f]{7,40}$/.test("") ? "" : null;
 function checkerSourceUrl(commit = CHECKER_COMMIT) {

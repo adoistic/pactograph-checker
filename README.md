@@ -46,7 +46,8 @@ show:** who a person really is, or that they agreed freely. Pactograph is a sign
 ### In a browser, offline
 
 Download this repository (or just [`dist/checker.html`](dist/checker.html)) and open `dist/checker.html` straight from
-the folder. Drop in the PDF and the proof file, or the evidence pack. Everything is checked in your browser and nothing is
+the folder. Drop in the PDF and the proof .zip, or the evidence pack (proof.json on its own does not hold the time-stamp
+files). Everything is checked in your browser and nothing is
 uploaded. The only requests it ever makes are to two public Bitcoin explorers, to confirm the block, when you are online.
 It never contacts Pactograph.
 

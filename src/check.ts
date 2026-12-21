@@ -129,6 +129,7 @@ async function checkStage(s: ProofJsonStage & { stage: 'sent' | 'signed'; finger
   // Bitcoin (OpenTimestamps): the .ots must be for this fingerprint and pass through the combined fingerprint
   const otsName = s.bitcoin?.file ?? [...files.keys()].find((n) => n.endsWith('.ots') && (s.file ? n === `${s.file}.ots` : true));
   const ots = otsName ? files.get(otsName) : undefined;
+  if (!ots && s.bitcoin?.file) out.bitcoin = { ...out.bitcoin, detail: `OpenTimestamps file not given: drop the proof .zip or the whole evidence pack, which hold ${s.bitcoin.file}.` };
   if (ots) {
     try {
       const { fileSha256, node } = await readDetachedFile(ots);
@@ -173,7 +174,9 @@ async function checkStage(s: ProofJsonStage & { stage: 'sent' | 'signed'; finger
     const authority = typeof t.authority === 'string' ? t.authority.slice(0, 80) : 'Time-stamp authority';
     const der = t.file ? files.get(t.file) : undefined;
     if (!der) {
-      out.timestamps.push({ authority, status: 'missing', time: null, signature: 'missing', signer: null, detail: 'Not in this proof file yet.' });
+      // named in proof.json but not dropped with it (proof.json on its own holds no time-stamp files), or not made yet
+      const detail = t.file ? 'Time-stamp file not given: drop the proof .zip or the whole evidence pack, which hold it.' : 'Not in this proof file yet.';
+      out.timestamps.push({ authority, status: 'missing', time: null, signature: 'missing', signer: null, detail });
       continue;
     }
     try {
@@ -199,6 +202,7 @@ async function checkStage(s: ProofJsonStage & { stage: 'sent' | 'signed'; finger
   // Sigstore (Rekor): the entry must record SHA-256 of the combined fingerprint
   const logName = s.log?.file ?? undefined;
   const logBytes = logName ? files.get(logName) : undefined;
+  if (!logBytes && logName) out.log = { ...out.log, detail: 'Sigstore entry not given: drop the proof .zip or the whole evidence pack, which hold it.' };
   if (logBytes && root) {
     try {
       const entry = await acceptRekorEntry(JSON.parse(dec.decode(logBytes)), root);

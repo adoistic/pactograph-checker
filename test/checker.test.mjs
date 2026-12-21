@@ -74,6 +74,21 @@ test('a proof file made before the signed copy was batched is still being record
   assert.equal((await checkFiles([altered, { name: 'early-proof.zip', bytes: early }], offline)).summary.state, 'no_match');
 });
 
+test('proof.json on its own names the time-stamp, Bitcoin and Sigstore files it does not hold: "not given", never "not yet"', async () => {
+  const pj = unzip(proof.bytes).files.find((f) => f.name === 'proof.json');
+  const r = await checkFiles([signed, { name: 'proof.json', bytes: pj.data }], offline);
+  const s = r.stages.find((x) => x.stage === 'signed');
+  assert.ok(s.timestamps.length > 0);
+  for (const t of s.timestamps) {
+    assert.equal(t.status, 'missing');
+    assert.match(t.detail, /^Time-stamp file not given: drop the proof \.zip or the whole evidence pack/);
+  }
+  assert.match(s.log.detail, /^Sigstore entry not given/);
+  // with the proof .zip they all check out
+  const full = (await checkFiles([signed, proof], offline)).stages.find((x) => x.stage === 'signed');
+  assert.ok(full.timestamps.every((t) => t.status === 'ok'));
+});
+
 test('the evidence pack on its own: the PDFs, the proof and the record, all intact', async () => {
   const r = await checkFiles([pack], offline);
   assert.equal(r.summary.state, 'unaltered');
